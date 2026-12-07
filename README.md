@@ -1,4 +1,4 @@
-# job-feed (Beep hiring task, backend track)
+# job-feed (Beep, backend track)
 
 A small Python job feed. `jobfeed/feed.py` cleans `data/jobs.json` (325 fictional posts) into a fresher-only feed,
 and `app.py` serves it over HTTP. What I fixed and why is in `NOTES.md`; the original task is in `ISSUE.md`.
