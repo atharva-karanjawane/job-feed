@@ -1,12 +1,14 @@
 """Tiny job feed for freshers. Read data/jobs.json, clean it, and filter it."""
 import json, re
+from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 
 CITY_ALIASES = {"bangalore": "Bengaluru", "gurgaon": "Gurugram", "delhi": "New Delhi", "navi mumbai": "Mumbai"}
 TRACKING_PARAMS = {"gclid", "fbclid", "mc_cid", "mc_eid"}  # plus anything starting with utm_
+DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "jobs.json"
 
-def load(path="data/jobs.json"):
-    with open(path) as f:
+def load(path=DATA_FILE):
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 def normalize_city(city):
