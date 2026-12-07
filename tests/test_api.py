@@ -36,3 +36,17 @@ def test_unknown_city_is_empty_not_error():
 def test_bad_input_is_422():
     assert client.get("/jobs?fresher_only=maybe").status_code == 422
     assert client.get("/jobs", params={"q": "x" * 101}).status_code == 422
+
+def test_unexpected_error_is_json_500_without_internals(monkeypatch):
+    import app as app_module
+    def boom(*a, **k):
+        raise RuntimeError("secret internals")
+    monkeypatch.setattr(app_module, "search", boom)
+    r = TestClient(app, raise_server_exceptions=False).get("/jobs")
+    assert r.status_code == 500
+    assert r.json() == {"detail": "Internal server error"}
+    assert "secret" not in r.text
+
+def test_wrong_method_and_route():
+    assert client.post("/jobs").status_code == 405
+    assert client.get("/nope").status_code == 404
