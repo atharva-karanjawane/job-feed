@@ -1,5 +1,6 @@
 """Tiny job feed for freshers. Read data/jobs.json, clean it, and filter it."""
 import json, re
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 
@@ -92,5 +93,12 @@ def search(jobs, city=None, role_contains=None, fresher_only=True):
     if _text(role_contains).strip():
         q = _fold(role_contains)
         pool = [j for j in pool if q in _fold(j.get("title"))]
-    # posted_on is YYYY-MM-DD so string order is date order; ties keep file order
-    return sorted(pool, key=lambda j: j.get("posted_on") or "", reverse=True)
+    # newest first; ties keep file order (sorted is stable, reverse=True keeps that)
+    return sorted(pool, key=_posted_on, reverse=True)
+
+def _posted_on(job):
+    """posted_on as a date; missing or malformed dates sort as oldest."""
+    try:
+        return date.fromisoformat(_text(job.get("posted_on")).strip())
+    except ValueError:
+        return date.min

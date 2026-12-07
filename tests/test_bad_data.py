@@ -20,3 +20,10 @@ def test_null_and_junk_entries_are_skipped():
 def test_search_with_non_string_filters():
     assert search([BASE], city=5) == []
     assert len(search([BASE], role_contains=None)) == 1
+
+def test_bad_dates_sort_last_not_first():
+    rows = [dict(BASE, id="bad", url="https://x/a", posted_on="27/11/2026"),
+            dict(BASE, id="new", url="https://x/b", posted_on="2026-11-30"),
+            dict(BASE, id="none", url="https://x/c", posted_on=None),
+            dict(BASE, id="old", url="https://x/d", posted_on="2026-11-01")]
+    assert [r["id"] for r in search(rows)] == ["new", "old", "bad", "none"]
