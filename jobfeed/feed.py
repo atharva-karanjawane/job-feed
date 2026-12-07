@@ -1,7 +1,9 @@
 """Tiny job feed for freshers. Read data/jobs.json, clean it, and filter it."""
 import json, re
+from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 
 CITY_ALIASES = {"bangalore": "Bengaluru", "gurgaon": "Gurugram", "delhi": "New Delhi", "navi mumbai": "Mumbai"}
+TRACKING_PARAMS = {"gclid", "fbclid", "mc_cid", "mc_eid"}  # plus anything starting with utm_
 
 def load(path="data/jobs.json"):
     with open(path) as f:
@@ -24,11 +26,29 @@ def is_fresher(job):
     y = min_years(job["experience"])
     return y is not None and y <= 1
 
+def canonical_url(url):
+    """The link without tracking params (utm_*, gclid, fbclid) or #fragment."""
+    if not url:
+        return ""
+    p = urlsplit(url.strip())
+    query = [(k, v) for k, v in parse_qsl(p.query, keep_blank_values=True)
+             if not (k.lower().startswith("utm_") or k.lower() in TRACKING_PARAMS)]
+    return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), urlencode(query), ""))
+
+def _fold(s):
+    return " ".join((s or "").split()).casefold()
+
 def dedupe(jobs):
-    """Remove the same post listed twice (same company + title + city)."""
+    """Remove the same post listed twice (same company + title + city + link).
+
+    Case, extra spaces, city aliases and tracking params on the link are ignored.
+    The link is in the key because different posts can share company/title/city
+    (e.g. one fresher opening and one 3-5 yr opening). Keeps the first copy.
+    """
     seen, out = set(), []
     for j in jobs:
-        k = (j["company"], j["title"], j["city"])
+        k = (_fold(j.get("company")), _fold(j.get("title")),
+             normalize_city(j.get("city") or ""), canonical_url(j.get("url")))
         if k not in seen:
             seen.add(k)
             out.append(j)
