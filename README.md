@@ -3,6 +3,8 @@
 A small Python job feed. `jobfeed/feed.py` cleans `data/jobs.json` (325 fictional posts) into a fresher-only feed,
 and `app.py` serves it over HTTP. What I fixed and why is in `NOTES.md`; the original task is in `ISSUE.md`.
 
+Live (Vercel): https://job-feed-starter.vercel.app/jobs?city=Pune&q=analyst
+
 ## Run
 
 ```
