@@ -11,13 +11,17 @@ def load(path=DATA_FILE):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
 
+def _text(value):
+    """Field as a string; None -> "", numbers -> "1". Data is user-supplied, don't trust types."""
+    return "" if value is None else str(value)
+
 def normalize_city(city):
-    c = " ".join((city or "").split())  # trim and collapse inner spaces
+    c = " ".join(_text(city).split())  # trim and collapse inner spaces
     return CITY_ALIASES.get(c.lower(), c.title())
 
 def min_years(experience):
     """Smallest number of years a post accepts. 'Fresher'/'Internship' = 0."""
-    e = (experience or "").lower()
+    e = _text(experience).lower()
     if "fresher" in e or "intern" in e:
         return 0
     nums = re.findall(r"\d+", e)
@@ -35,15 +39,19 @@ def is_fresher(job):
 
 def canonical_url(url):
     """The link without tracking params (utm_*, gclid, fbclid) or #fragment."""
+    url = _text(url).strip()
     if not url:
         return ""
-    p = urlsplit(url.strip())
+    try:
+        p = urlsplit(url)
+    except ValueError:  # e.g. "http://[bad" - still dedupe on the raw text
+        return url.casefold()
     query = [(k, v) for k, v in parse_qsl(p.query, keep_blank_values=True)
              if not (k.lower().startswith("utm_") or k.lower() in TRACKING_PARAMS)]
     return urlunsplit((p.scheme.lower(), p.netloc.lower(), p.path.rstrip("/"), urlencode(query), ""))
 
 def _fold(s):
-    return " ".join((s or "").split()).casefold()
+    return " ".join(_text(s).split()).casefold()
 
 def dedupe(jobs):
     """Remove the same post listed twice (same company + title + city + link).
@@ -54,6 +62,8 @@ def dedupe(jobs):
     """
     seen, out = set(), []
     for j in jobs:
+        if not isinstance(j, dict):  # skip null / junk entries instead of crashing the feed
+            continue
         k = (_fold(j.get("company")), _fold(j.get("title")),
              normalize_city(j.get("city")), canonical_url(j.get("url")))
         if k not in seen:
@@ -76,10 +86,10 @@ def search(jobs, city=None, role_contains=None, fresher_only=True):
         pool = fresher_feed(jobs)
     else:
         pool = [dict(j, city=normalize_city(j.get("city"))) for j in dedupe(jobs)]
-    if city and city.strip():
+    if _text(city).strip():
         want = normalize_city(city)
         pool = [j for j in pool if j["city"] == want]
-    if role_contains and role_contains.strip():
+    if _text(role_contains).strip():
         q = _fold(role_contains)
         pool = [j for j in pool if q in _fold(j.get("title"))]
     # posted_on is YYYY-MM-DD so string order is date order; ties keep file order
