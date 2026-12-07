@@ -63,3 +63,24 @@ def dedupe(jobs):
 
 def fresher_feed(jobs):
     return [dict(j, city=normalize_city(j.get("city"))) for j in dedupe(jobs) if is_fresher(j)]
+
+def search(jobs, city=None, role_contains=None, fresher_only=True):
+    """Filter the cleaned feed by city and a piece of the job title, newest first.
+
+    city is matched after normalising ("bangalore" finds Bengaluru posts).
+    role_contains is a case-insensitive substring of the title.
+    fresher_only=False still dedupes and normalises cities, it just keeps
+    posts that ask for more experience.
+    """
+    if fresher_only:
+        pool = fresher_feed(jobs)
+    else:
+        pool = [dict(j, city=normalize_city(j.get("city"))) for j in dedupe(jobs)]
+    if city and city.strip():
+        want = normalize_city(city)
+        pool = [j for j in pool if j["city"] == want]
+    if role_contains and role_contains.strip():
+        q = _fold(role_contains)
+        pool = [j for j in pool if q in _fold(j.get("title"))]
+    # posted_on is YYYY-MM-DD so string order is date order; ties keep file order
+    return sorted(pool, key=lambda j: j.get("posted_on") or "", reverse=True)
