@@ -12,20 +12,25 @@ def load(path=DATA_FILE):
         return json.load(f)
 
 def normalize_city(city):
-    c = " ".join(city.split())  # trim and collapse inner spaces
+    c = " ".join((city or "").split())  # trim and collapse inner spaces
     return CITY_ALIASES.get(c.lower(), c.title())
 
 def min_years(experience):
     """Smallest number of years a post accepts. 'Fresher'/'Internship' = 0."""
-    e = experience.lower()
+    e = (experience or "").lower()
     if "fresher" in e or "intern" in e:
         return 0
     nums = re.findall(r"\d+", e)
-    return min(int(n) for n in nums) if nums else None
+    if not nums:
+        return None
+    lowest = min(int(n) for n in nums)
+    if "month" in e and "year" not in e and "yr" not in e:
+        return lowest // 12  # "6 months" is 0 years, not 6
+    return lowest
 
 def is_fresher(job):
     """A post is for freshers if it accepts 0 or 1 years."""
-    y = min_years(job["experience"])
+    y = min_years(job.get("experience"))
     return y is not None and y <= 1
 
 def canonical_url(url):
@@ -50,11 +55,11 @@ def dedupe(jobs):
     seen, out = set(), []
     for j in jobs:
         k = (_fold(j.get("company")), _fold(j.get("title")),
-             normalize_city(j.get("city") or ""), canonical_url(j.get("url")))
+             normalize_city(j.get("city")), canonical_url(j.get("url")))
         if k not in seen:
             seen.add(k)
             out.append(j)
     return out
 
 def fresher_feed(jobs):
-    return [dict(j, city=normalize_city(j["city"])) for j in dedupe(jobs) if is_fresher(j)]
+    return [dict(j, city=normalize_city(j.get("city"))) for j in dedupe(jobs) if is_fresher(j)]
