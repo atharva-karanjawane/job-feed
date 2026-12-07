@@ -9,8 +9,15 @@ TRACKING_PARAMS = {"gclid", "fbclid", "mc_cid", "mc_eid"}  # plus anything start
 DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "jobs.json"
 
 def load(path=DATA_FILE):
+    """Read the jobs file. Fails loudly on a bad file: an empty feed would hide the problem."""
     with open(path, encoding="utf-8") as f:
-        return json.load(f)
+        try:
+            jobs = json.load(f)
+        except json.JSONDecodeError as e:
+            raise ValueError(f"{path} is not valid JSON: {e}") from e
+    if not isinstance(jobs, list):
+        raise ValueError(f"{path} should hold a list of jobs, got {type(jobs).__name__}")
+    return jobs
 
 def _text(value):
     """Field as a string; None -> "", numbers -> "1". Data is user-supplied, don't trust types."""

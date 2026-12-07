@@ -27,3 +27,14 @@ def test_bad_dates_sort_last_not_first():
             dict(BASE, id="none", url="https://x/c", posted_on=None),
             dict(BASE, id="old", url="https://x/d", posted_on="2026-11-01")]
     assert [r["id"] for r in search(rows)] == ["new", "old", "bad", "none"]
+
+@pytest.mark.parametrize("content, msg", [("{not json", "not valid JSON"), ('{"a": 1}', "list of jobs")])
+def test_load_rejects_bad_files_clearly(tmp_path, content, msg):
+    f = tmp_path / "jobs.json"
+    f.write_text(content, encoding="utf-8")
+    with pytest.raises(ValueError, match=msg):
+        load(f)
+
+def test_load_missing_file_still_raises(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        load(tmp_path / "nope.json")
